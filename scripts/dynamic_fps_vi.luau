@@ -89,6 +89,7 @@ local current_mult = 1.0
 local current_far = 750.0
 local current_detail = CFG.detail_min
 local tc_applied_ok = 0
+local initial_tc_applied = false
 
 local function median(list: { number }): number
 	if #list == 0 then
@@ -196,10 +197,6 @@ local function step_controller(dt_tick: number, inst_fps: number)
 	end
 end
 
-apply_timecycle_level()
-if vise and type(vise.log) == "function" then
-	pcall(vise.log, string.format("[DynamicFPS-VI] v0.2 loaded: %d/%d timecycle overrides active", tc_applied_ok, #TC_VARS))
-end
 
 local menu = UI.menu("DynamicFPS-VI", {
 	UI.toggle("Enable DynamicFPS-VI", CFG.enabled, function(on: boolean)
@@ -233,6 +230,13 @@ UI.register("DynamicFPS-VI", menu, {
 
 vise.on_tick(function(dt: number)
 	UI.tick(dt)
+	if CFG.enabled and not initial_tc_applied then
+		apply_timecycle_level()
+		initial_tc_applied = true
+		if vise and type(vise.log) == "function" then
+			pcall(vise.log, string.format("[DynamicFPS-VI] first tick: %d/%d timecycle overrides active", tc_applied_ok, #TC_VARS))
+		end
+	end)
 	if not CFG.enabled or dt <= 0 or dt >= 1 then
 		return
 	end
