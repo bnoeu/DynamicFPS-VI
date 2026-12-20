@@ -1,5 +1,5 @@
 --!strict
--- DynamicFPS-VI v0.2 (`scripts/dynamic_fps_vi.luau`)
+-- DynamicFPS-VI v0.3 (`scripts/dynamic_fps_vi.luau`)
 -- Full in-game dynamic FPS stabilizer for VISE (Luau).
 -- Controls crowd/traffic density (50%..100%), far_clip (500..5000),
 -- lod_mult (0.30..1.00), grass, and indirect lighting using the calibrated
@@ -19,15 +19,19 @@ local CFG = {
 	phase_far = 70.0,
 	phase_rest = 35.0,
 	tick_s = 0.5,
-	window_s = 1.5,
+	log_interval_s = 5.0,
+	window_s = 4.0,
 	stable_s = 6.0,
 	wait_up_s = 3.0,
-	wait_down_s = 0.2,
+	wait_down_s = 1.5,
 	step_up = 2,
 	step_up_max = 4,
-	cut_min = 8,
+	cut_min = 4,
 	cut_double_fps = 1.5,
-	cut_max = 60,
+	cut_max = 30,
+	low_hold_s = 3.0,
+	low_hold_severe_s = 1.5,
+	severe_deficit = 5.0,
 }
 
 type TcVar = {
@@ -84,12 +88,21 @@ local accum_s = 0.0
 local cooldown_s = 0.0
 local stable_accum_s = 0.0
 local up_streak = 0
+local low_accum_s = 0.0
+local frame_count = 0
 local last_med_fps = 0.0
 local current_mult = 1.0
 local current_far = 750.0
 local current_detail = CFG.detail_min
 local tc_applied_ok = 0
 local initial_tc_applied = false
+local log_elapsed_s = 0.0
+local last_level_change_s = 0.0
+local total_ticks = 0
+local last_log_s = 0.0
+local function debug_log(msg: string)
+	if vise and type(vise.log) == "function" then pcall(vise.log, "[DynamicFPS-VI] " .. msg) end
+end
 
 local function median(list: { number }): number
 	if #list == 0 then
@@ -175,30 +188,120 @@ local function step_controller(dt_tick: number, inst_fps: number)
 	local low_limit = CFG.target_fps - CFG.tolerance
 	if last_med_fps < low_limit then
 		local deficit = low_limit - last_med_fps
+		stable_accum_s = 0.0
+		low_accum_s += dt_tick
+		local hold = if deficit >= CFG.severe_deficit then CFG.low_hold_severe_s else CFG.low_hold_s
+		if low_accum_s < hold then
+			return
+		end
+		low_accum_s = 0.0
 		local cut = CFG.cut_min * (2 ^ (deficit / CFG.cut_double_fps))
 		cut = math.clamp(cut, CFG.cut_min, CFG.cut_max)
+		local old_level = level
 		level = math.max(0.0, level - cut)
+		last_level_change_s = log_elapsed_s
+		debug_log(string.format("CUT fps=%.2f median=%.2f deficit=%.2f cut=%.2f level=%.2f->%.2f far=%.1f lod=%.3f pop=%.1f%%", inst_fps, last_med_fps, deficit, cut, old_level, level, current_far, current_detail, current_mult * 100))
 		up_streak = 0
 		stable_accum_s = 0.0
 		cooldown_s = CFG.wait_down_s
 		apply_timecycle_level()
 	elseif last_med_fps >= (CFG.target_fps - 1) then
+		low_accum_s = 0.0
 		stable_accum_s += dt_tick
 		if stable_accum_s >= CFG.stable_s and level < 100.0 then
 			up_streak += 1
 			local gain = math.min(CFG.step_up_max, CFG.step_up * (2 ^ (up_streak - 1)))
+			local old_level = level
 			level = math.min(100.0, level + gain)
+			last_level_change_s = log_elapsed_s
+			debug_log(string.format("RISE fps=%.2f median=%.2f gain=%.2f level=%.2f->%.2f far=%.1f lod=%.3f pop=%.1f%% streak=%d", inst_fps, last_med_fps, gain, old_level, level, current_far, current_detail, current_mult * 100, up_streak))
 			stable_accum_s = 0.0
 			cooldown_s = CFG.wait_up_s
 			apply_timecycle_level()
 		end
 	else
+		low_accum_s = 0.0
 		stable_accum_s = 0.0
 	end
 end
 
 
+-- Live on-screen HUD (always visible until hidden; F9 toggles it).
+local C = UI.look.colors
+local HUD_REFRESH_S = 0.25
+local hud_visible = true
+local hud_accum_s = HUD_REFRESH_S
+local hud_inst_fps = 0.0
+if vise and vise.storage and vise.storage.get then
+	local ok_v, v = pcall(vise.storage.get, "dynamic_fps_vi_hud")
+	if ok_v and type(v) == "boolean" then
+		hud_visible = v
+	end
+end
+
+local hud_panel = UI.panel({
+	title = "DynFPS",
+	value = "-- fps",
+	anchor = "top_left",
+	width = 380,
+	lines = { "med --", "--", "far --", "pop --", "adjust --" },
+	meter = { 0, "Quality", "0%" },
+})
+if not hud_visible then
+	hud_panel:hide()
+end
+
+local function refresh_hud()
+	if not hud_visible then
+		return
+	end
+	local color = C.text
+	if last_med_fps < CFG.target_fps - CFG.tolerance then
+		color = C.pink
+	elseif cooldown_s > 0 or stable_accum_s > 0 then
+		color = { 255, 206, 86, 1 }
+	end
+	local state = "holding"
+	if not CFG.enabled then
+		state = "OFF"
+	elseif last_med_fps < CFG.target_fps - CFG.tolerance then
+		state = string.format("low %.1fs", low_accum_s)
+	elseif level >= 100.0 then
+		state = "max quality"
+	elseif last_med_fps >= (CFG.target_fps - 1) then
+		state = string.format("rising in %.1fs", math.max(0.0, CFG.stable_s - stable_accum_s))
+	end
+	hud_panel:set({
+		value = string.format("%.1f fps", hud_inst_fps),
+		lines = {
+			{ string.format("med %.1f / %d", last_med_fps, CFG.target_fps), color },
+			{ state, color },
+			string.format("far %.0fm LOD %.2f", current_far, current_detail),
+			string.format("pop %.0f%% tc %d/%d", current_mult * 100, tc_applied_ok, #TC_VARS),
+			string.format("adjust %.0fs ago", log_elapsed_s - last_level_change_s),
+		},
+		accent = color,
+		meter = { level / 100.0, "Quality", string.format("%.0f%%", level) },
+	})
+end
+
+local function set_hud_visible(on: boolean)
+	hud_visible = on
+	if on then
+		hud_panel:show()
+		hud_accum_s = HUD_REFRESH_S
+	else
+		hud_panel:hide()
+	end
+	if vise and vise.storage and vise.storage.set then
+		pcall(vise.storage.set, "dynamic_fps_vi_hud", on)
+	end
+end
+
 local menu = UI.menu("DynamicFPS-VI", {
+	UI.toggle("Show on-screen HUD (F9)", hud_visible, function(on: boolean)
+		set_hud_visible(on)
+	end),
 	UI.toggle("Enable DynamicFPS-VI", CFG.enabled, function(on: boolean)
 		CFG.enabled = on
 		if on then
@@ -222,13 +325,24 @@ local menu = UI.menu("DynamicFPS-VI", {
 			tc_applied_ok
 		))
 	end),
-}, { footer = "v0.2 (timecycle + density)" })
+}, { footer = "v0.3 (timecycle + density + HUD)" })
 
 UI.register("DynamicFPS-VI", menu, {
-	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.2).",
+	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.3).",
 })
 
 vise.on_tick(function(dt: number)
+	if dt > 0 and dt < 1 then
+		hud_inst_fps = if hud_inst_fps <= 0 then 1.0 / dt else hud_inst_fps * 0.9 + (1.0 / dt) * 0.1
+	end
+	if vise.input and vise.input.just_pressed and vise.input.just_pressed("F9") then
+		set_hud_visible(not hud_visible)
+	end
+	hud_accum_s += dt
+	if hud_accum_s >= HUD_REFRESH_S then
+		hud_accum_s = 0.0
+		refresh_hud()
+	end
 	UI.tick(dt)
 	if CFG.enabled and not initial_tc_applied then
 		apply_timecycle_level()
@@ -236,22 +350,32 @@ vise.on_tick(function(dt: number)
 		if vise and type(vise.log) == "function" then
 			pcall(vise.log, string.format("[DynamicFPS-VI] first tick: %d/%d timecycle overrides active", tc_applied_ok, #TC_VARS))
 		end
-	end)
+	end
 	if not CFG.enabled or dt <= 0 or dt >= 1 then
 		return
 	end
 	apply_density_this_frame(current_mult)
 
 	accum_s += dt
+	frame_count += 1
+	log_elapsed_s += dt
+	total_ticks += 1
+	if log_elapsed_s - last_log_s >= CFG.log_interval_s then
+		last_log_s = log_elapsed_s
+		debug_log(string.format("HEARTBEAT t=%.1fs ticks=%d dt=%.3f inst=%.2f median=%.2f samples=%d level=%.2f far=%.1f lod=%.3f pop=%.1f%% tc=%d cooldown=%.2f stable=%.2f streak=%d since_adjust=%.1fs", log_elapsed_s, total_ticks, dt, 1.0/dt, last_med_fps, #samples, level, current_far, current_detail, current_mult*100, tc_applied_ok, cooldown_s, stable_accum_s, up_streak, log_elapsed_s-last_level_change_s))
+	end
 	if accum_s >= CFG.tick_s then
-		local inst_fps = 1.0 / dt
-		step_controller(accum_s, inst_fps)
+		-- Average FPS over the whole tick window, not a single frame.
+		local avg_fps = frame_count / accum_s
+		step_controller(accum_s, avg_fps)
 		accum_s = 0.0
+		frame_count = 0
 	end
 end)
 
 if type(vise.on_unload) == "function" then
 	pcall(vise.on_unload, function()
+		hud_panel:remove()
 		clear_timecycle_overrides()
 		current_mult = 1.0
 		apply_density_this_frame(1.0)
