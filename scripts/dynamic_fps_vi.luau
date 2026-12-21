@@ -1,9 +1,11 @@
 --!strict
--- DynamicFPS-VI v0.3 (`scripts/dynamic_fps_vi.luau`)
+-- DynamicFPS-VI v0.4 (`scripts/dynamic_fps_vi.luau`)
 -- Full in-game dynamic FPS stabilizer for VISE (Luau).
 -- Controls crowd/traffic density (50%..100%), far_clip (500..5000),
 -- lod_mult (0.30..1.00), grass, and indirect lighting using the calibrated
 -- fast-cut / slow-ramp-up algorithm (target 31 FPS, tolerance 2).
+-- Cut order as the level drops: far_clip (100..35), then LOD (80..15),
+-- and crowd/traffic last (15..0), when both others are at their minimum.
 
 local UI = require("ui_kit")
 
@@ -15,9 +17,12 @@ local CFG = {
 	far_min = 500.0,
 	far_max = 5000.0,
 	detail_min = 0.30,
-	phase_pop = 20.0,
-	phase_far = 70.0,
-	phase_rest = 35.0,
+	-- Level (0..100) where each item starts to drop (hi) and hits its minimum (lo).
+	far_hi = 100.0,
+	far_lo = 35.0,
+	detail_hi = 80.0,
+	detail_lo = 15.0,
+	pop_hi = 15.0,
 	tick_s = 0.5,
 	log_interval_s = 5.0,
 	window_s = 4.0,
@@ -80,8 +85,8 @@ for _, v in ipairs(TC_VARS) do
 	v.hash = joaat(v.name)
 end
 
--- Start near far_clip 750 (~29% on the 0..100 scale) just like tc_auto_completo.py
-local level = 29.0
+-- Start near far_clip 765 / LOD 0.64, with full crowd and traffic.
+local level = 47.0
 local samples: { number } = {}
 local max_samples = math.max(1, math.floor(CFG.window_s / CFG.tick_s + 0.5))
 local accum_s = 0.0
@@ -129,14 +134,9 @@ local function apply_timecycle_level()
 	if not (vise and vise.native and vise.native.call) then
 		return
 	end
-	local q = math.clamp(level / 100.0, 0.0, 1.0)
-	local fp = CFG.phase_pop / 100.0
-	local f1 = CFG.phase_far / 100.0
-	local r0 = CFG.phase_rest / 100.0
-
-	current_mult = CFG.pop_min + (1.0 - CFG.pop_min) * math.min(q / fp, 1.0)
-	local t1 = math.clamp((q - fp) / (f1 - fp), 0.0, 1.0)
-	local t2 = math.max(0.0, (q - r0) / (1.0 - r0))
+	current_mult = CFG.pop_min + (1.0 - CFG.pop_min) * math.clamp(level / CFG.pop_hi, 0.0, 1.0)
+	local t1 = math.clamp((level - CFG.far_lo) / (CFG.far_hi - CFG.far_lo), 0.0, 1.0)
+	local t2 = math.clamp((level - CFG.detail_lo) / (CFG.detail_hi - CFG.detail_lo), 0.0, 1.0)
 
 	current_far = CFG.far_min * ((CFG.far_max / CFG.far_min) ^ t1)
 	current_detail = CFG.detail_min + (1.0 - CFG.detail_min) * t2
@@ -325,10 +325,10 @@ local menu = UI.menu("DynamicFPS-VI", {
 			tc_applied_ok
 		))
 	end),
-}, { footer = "v0.3 (timecycle + density + HUD)" })
+}, { footer = "v0.4 (timecycle + density + HUD)" })
 
 UI.register("DynamicFPS-VI", menu, {
-	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.3).",
+	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.4).",
 })
 
 vise.on_tick(function(dt: number)
