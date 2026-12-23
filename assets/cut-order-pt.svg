@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="490" viewBox="0 0 1200 490" font-family="Segoe UI, Arial, sans-serif" role="img" aria-label="O que é cortado primeiro quando o FPS cai">
 <rect x="0.5" y="0.5" width="1199" height="489" rx="16" fill="#0d1117" stroke="#30363d"/>
 <text x="40" y="46" font-size="26" font-weight="700" fill="#e6edf3">O que é cortado primeiro quando o FPS cai</text>
-<text x="40" y="74" font-size="16" fill="#8b949e">Percentual do valor máximo em cada nível de qualidade (v0.4)</text>
+<text x="40" y="74" font-size="16" fill="#8b949e">Percentual do valor máximo em cada nível de qualidade (perfil Standard)</text>
 <line x1="90" x2="860" y1="410.0" y2="410.0" stroke="#30363d"/><text x="78" y="415.0" text-anchor="end" font-size="14" fill="#8b949e">0%</text>
 <line x1="90" x2="860" y1="335.0" y2="335.0" stroke="#30363d"/><text x="78" y="340.0" text-anchor="end" font-size="14" fill="#8b949e">25%</text>
 <line x1="90" x2="860" y1="260.0" y2="260.0" stroke="#30363d"/><text x="78" y="265.0" text-anchor="end" font-size="14" fill="#8b949e">50%</text>

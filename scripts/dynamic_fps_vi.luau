@@ -1,13 +1,16 @@
 --!strict
--- DynamicFPS-VI v0.4 (`scripts/dynamic_fps_vi.luau`)
+-- DynamicFPS-VI v0.6.1 (`scripts/dynamic_fps_vi.luau`)
 -- Full in-game dynamic FPS stabilizer for VISE (Luau).
 -- Controls crowd/traffic density (50%..100%), far_clip (500..5000),
 -- lod_mult (0.30..1.00), grass, and indirect lighting using the calibrated
 -- fast-cut / slow-ramp-up algorithm (target 31 FPS, tolerance 2).
 -- Cut order as the level drops: far_clip (100..35), then LOD (80..15),
 -- and crowd/traffic last (15..0), when both others are at their minimum.
+-- The "Low-end PC" profile uses its own limits (see PROFILES) and the same order.
 
 local UI = require("ui_kit")
+-- No controller shortcut for the Mods menu: LB + RB is easy to press while playing. F7 still opens it.
+UI.mods_pad = {}
 
 local CFG = {
 	enabled = true,
@@ -28,16 +31,81 @@ local CFG = {
 	window_s = 4.0,
 	stable_s = 6.0,
 	wait_up_s = 3.0,
-	wait_down_s = 1.5,
+	wait_down_s = 1.0,
+	-- Drops are judged on a short window, rises on the long one.
+	fast_samples = 3,
 	step_up = 2,
 	step_up_max = 4,
 	cut_min = 4,
 	cut_double_fps = 1.5,
 	cut_max = 30,
-	low_hold_s = 3.0,
-	low_hold_severe_s = 1.5,
-	severe_deficit = 5.0,
+	low_hold_s = 2.0,
+	low_hold_severe_s = 1.0,
+	severe_deficit = 2.0,
 }
+
+type Profile = {
+	id: string,
+	label: string,
+	target_fps: number,
+	start_level: number,
+	pop_min: number,
+	far_min: number,
+	far_max: number,
+	detail_min: number,
+	far_lo: number,
+	detail_hi: number,
+	detail_lo: number,
+	pop_hi: number,
+}
+
+local PROFILES: { Profile } = {
+	{
+		id = "standard", label = "Standard", target_fps = 31, start_level = 47.0,
+		pop_min = 0.50, far_min = 500.0, far_max = 5000.0, detail_min = 0.30,
+		far_lo = 35.0, detail_hi = 80.0, detail_lo = 15.0, pop_hi = 15.0,
+	},
+	{
+		-- Crowd range is wider here (10%..100%), so it gets more levels to avoid big jumps.
+		id = "low_end", label = "Low-end PC", target_fps = 27, start_level = 15.0,
+		pop_min = 0.10, far_min = 50.0, far_max = 250.0, detail_min = 0.05,
+		far_lo = 45.0, detail_hi = 85.0, detail_lo = 30.0, pop_hi = 30.0,
+	},
+}
+
+local function store_get(key: string): any
+	if vise and vise.storage and vise.storage.get then
+		local ok, v = pcall(vise.storage.get, key)
+		if ok then
+			return v
+		end
+	end
+	return nil
+end
+
+local function store_set(key: string, value: any)
+	if vise and vise.storage and vise.storage.set then
+		pcall(vise.storage.set, key, value)
+	end
+end
+
+local profile_index = 1
+local function load_profile(index: number)
+	local p = PROFILES[index]
+	profile_index = index
+	CFG.pop_min, CFG.far_min, CFG.far_max, CFG.detail_min = p.pop_min, p.far_min, p.far_max, p.detail_min
+	CFG.far_lo, CFG.detail_hi, CFG.detail_lo, CFG.pop_hi = p.far_lo, p.detail_hi, p.detail_lo, p.pop_hi
+	local saved = store_get("dynamic_fps_vi_target_" .. p.id)
+	CFG.target_fps = if type(saved) == "number" then math.clamp(saved, 25, 60) else p.target_fps
+end
+
+local saved_profile = store_get("dynamic_fps_vi_profile")
+for i, p in ipairs(PROFILES) do
+	if p.id == saved_profile then
+		profile_index = i
+	end
+end
+load_profile(profile_index)
 
 type TcVar = {
 	name: string,
@@ -85,12 +153,13 @@ for _, v in ipairs(TC_VARS) do
 	v.hash = joaat(v.name)
 end
 
--- Start near far_clip 765 / LOD 0.64, with full crowd and traffic.
-local level = 47.0
+-- Standard starts near far_clip 765 / LOD 0.64, with full crowd and traffic.
+local level = PROFILES[profile_index].start_level
 local samples: { number } = {}
 local max_samples = math.max(1, math.floor(CFG.window_s / CFG.tick_s + 0.5))
 local accum_s = 0.0
 local cooldown_s = 0.0
+local fast: { number } = {}
 local stable_accum_s = 0.0
 local up_streak = 0
 local low_accum_s = 0.0
@@ -147,6 +216,8 @@ local function apply_timecycle_level()
 			local val: number
 			if v.name == "far_clip" then
 				val = current_far
+			elseif v.name == "lod_mult" then
+				val = current_detail
 			elseif v.fixed then
 				val = v.low
 			else
@@ -179,16 +250,27 @@ local function step_controller(dt_tick: number, inst_fps: number)
 		table.remove(samples, 1)
 	end
 	last_med_fps = median(samples)
+	table.insert(fast, inst_fps)
+	if #fast > CFG.fast_samples then
+		table.remove(fast, 1)
+	end
+	local fast_fps = median(fast)
 
 	if cooldown_s > 0 then
+		-- Readings taken while the last change settles do not count.
+		table.clear(fast)
 		cooldown_s = math.max(0.0, cooldown_s - dt_tick)
 		return
 	end
 
 	local low_limit = CFG.target_fps - CFG.tolerance
-	if last_med_fps < low_limit then
-		local deficit = low_limit - last_med_fps
+	if fast_fps < low_limit then
+		local deficit = low_limit - fast_fps
 		stable_accum_s = 0.0
+		-- A short stutter that already ended must not trigger a cut.
+		if inst_fps >= low_limit then
+			return
+		end
 		low_accum_s += dt_tick
 		local hold = if deficit >= CFG.severe_deficit then CFG.low_hold_severe_s else CFG.low_hold_s
 		if low_accum_s < hold then
@@ -198,14 +280,16 @@ local function step_controller(dt_tick: number, inst_fps: number)
 		local cut = CFG.cut_min * (2 ^ (deficit / CFG.cut_double_fps))
 		cut = math.clamp(cut, CFG.cut_min, CFG.cut_max)
 		local old_level = level
-		level = math.max(0.0, level - cut)
+		-- One cut never jumps past the far_clip/LOD minimum: crowd only drops if that was not enough.
+		local floor = if level > CFG.pop_hi then CFG.pop_hi else 0.0
+		level = math.max(floor, level - cut)
 		last_level_change_s = log_elapsed_s
-		debug_log(string.format("CUT fps=%.2f median=%.2f deficit=%.2f cut=%.2f level=%.2f->%.2f far=%.1f lod=%.3f pop=%.1f%%", inst_fps, last_med_fps, deficit, cut, old_level, level, current_far, current_detail, current_mult * 100))
+		debug_log(string.format("CUT fps=%.2f fast=%.2f deficit=%.2f cut=%.2f level=%.2f->%.2f far=%.1f lod=%.3f pop=%.1f%%", inst_fps, fast_fps, deficit, cut, old_level, level, current_far, current_detail, current_mult * 100))
 		up_streak = 0
 		stable_accum_s = 0.0
 		cooldown_s = CFG.wait_down_s
 		apply_timecycle_level()
-	elseif last_med_fps >= (CFG.target_fps - 1) then
+	elseif last_med_fps >= (CFG.target_fps - 1) and inst_fps >= low_limit then
 		low_accum_s = 0.0
 		stable_accum_s += dt_tick
 		if stable_accum_s >= CFG.stable_s and level < 100.0 then
@@ -240,7 +324,7 @@ if vise and vise.storage and vise.storage.get then
 end
 
 local hud_panel = UI.panel({
-	title = "DynFPS",
+	title = if profile_index == 2 then "DynFPS Low" else "DynFPS",
 	value = "-- fps",
 	anchor = "top_left",
 	width = 380,
@@ -272,6 +356,7 @@ local function refresh_hud()
 		state = string.format("rising in %.1fs", math.max(0.0, CFG.stable_s - stable_accum_s))
 	end
 	hud_panel:set({
+		title = if profile_index == 2 then "DynFPS Low" else "DynFPS",
 		value = string.format("%.1f fps", hud_inst_fps),
 		lines = {
 			{ string.format("med %.1f / %d", last_med_fps, CFG.target_fps), color },
@@ -298,7 +383,35 @@ local function set_hud_visible(on: boolean)
 	end
 end
 
+local target_row = UI.slider("Target FPS", { min = 25, max = 60, step = 1, value = CFG.target_fps }, function(v: number)
+	CFG.target_fps = math.floor(v + 0.5)
+	store_set("dynamic_fps_vi_target_" .. PROFILES[profile_index].id, CFG.target_fps)
+end)
+
+local function select_profile(index: number)
+	if index == profile_index or not PROFILES[index] then
+		return
+	end
+	load_profile(index)
+	store_set("dynamic_fps_vi_profile", PROFILES[index].id)
+	target_row.value = CFG.target_fps
+	-- Restart the controller: old readings belong to the other profile.
+	level = PROFILES[index].start_level
+	table.clear(samples)
+	table.clear(fast)
+	low_accum_s, stable_accum_s, up_streak = 0.0, 0.0, 0
+	cooldown_s = CFG.wait_up_s
+	last_level_change_s = log_elapsed_s
+	if CFG.enabled then
+		apply_timecycle_level()
+	end
+	debug_log(string.format("PROFILE %s target=%d level=%.1f", PROFILES[index].id, CFG.target_fps, level))
+end
+
 local menu = UI.menu("DynamicFPS-VI", {
+	UI.choice("Profile", { PROFILES[1].label, PROFILES[2].label }, profile_index, function(_label: string, index: number)
+		select_profile(index)
+	end),
 	UI.toggle("Show on-screen HUD (F9)", hud_visible, function(on: boolean)
 		set_hud_visible(on)
 	end),
@@ -311,9 +424,7 @@ local menu = UI.menu("DynamicFPS-VI", {
 			current_mult = 1.0
 		end
 	end),
-	UI.slider("Target FPS", { min = 25, max = 60, step = 1, value = CFG.target_fps }, function(v: number)
-		CFG.target_fps = math.floor(v + 0.5)
-	end),
+	target_row,
 	UI.action("Status", function()
 		UI.notify(string.format(
 			"FPS %.1f | Lvl %.0f%% | far %.0f | LOD %.2f | Pop %.0f%% (%d tc)",
@@ -325,10 +436,10 @@ local menu = UI.menu("DynamicFPS-VI", {
 			tc_applied_ok
 		))
 	end),
-}, { footer = "v0.4 (timecycle + density + HUD)" })
+}, { footer = "v0.6.1 (timecycle + density + HUD)" })
 
 UI.register("DynamicFPS-VI", menu, {
-	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.4).",
+	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.6.1).",
 })
 
 vise.on_tick(function(dt: number)
@@ -348,7 +459,7 @@ vise.on_tick(function(dt: number)
 		apply_timecycle_level()
 		initial_tc_applied = true
 		if vise and type(vise.log) == "function" then
-			pcall(vise.log, string.format("[DynamicFPS-VI] first tick: %d/%d timecycle overrides active", tc_applied_ok, #TC_VARS))
+			pcall(vise.log, string.format("[DynamicFPS-VI] first tick: %d/%d timecycle overrides active (v0.6.1, profile %s)", tc_applied_ok, #TC_VARS, PROFILES[profile_index].id))
 		end
 	end
 	if not CFG.enabled or dt <= 0 or dt >= 1 then
