@@ -1,5 +1,5 @@
 --!strict
--- DynamicFPS-VI v0.6.2 (`scripts/dynamic_fps_vi.luau`)
+-- DynamicFPS-VI v0.6.3 (`scripts/dynamic_fps_vi.luau`)
 -- Full in-game dynamic FPS stabilizer for VISE (Luau).
 -- Controls crowd/traffic density (50%..100%), far_clip (500..5000),
 -- lod_mult (0.30..1.00), grass, and indirect lighting using the calibrated
@@ -9,9 +9,11 @@
 -- The "Low-end PC" profile uses its own limits (see PROFILES) and the same order.
 
 local UI = require("ui_kit")
--- Hotkeys. F7 and F9 are used by VODKA (first-person camera and performance overlay).
-local HUD_KEY = "F1"
-UI.mods_key = "F3"
+-- Hotkeys, both changed in the mod menu. Only keys with no VODKA or VISE shortcut are listed.
+local FREE_KEYS = { "F1", "F3", "PAUSE", "B", "M", "P", "T", "Y", "Z" }
+local hud_key: string = "F1"
+local menu_key: string = "F3"
+UI.mods_key = menu_key
 -- No controller shortcut for the Mods menu: LB + RB is easy to press while playing.
 UI.mods_pad = {}
 
@@ -90,6 +92,22 @@ local function store_set(key: string, value: any)
 	if vise and vise.storage and vise.storage.set then
 		pcall(vise.storage.set, key, value)
 	end
+end
+
+local function saved_key(id: string, default: string): string
+	local v = store_get("dynamic_fps_vi_" .. id)
+	return if type(v) == "string" and table.find(FREE_KEYS, v) then v else default
+end
+hud_key = saved_key("hud_key", hud_key)
+menu_key = saved_key("menu_key", menu_key)
+if hud_key == menu_key then
+	hud_key = "F1"
+	menu_key = "F3"
+end
+-- The kit reads UI.mods_key only once, so the current key is passed on every check.
+local kit_combo = UI.input.combo
+UI.input.combo = function(id: string, key: string?, pad: { string }?): boolean
+	return kit_combo(id, if id == "mods" then menu_key else key, pad)
 end
 
 local profile_index = 1
@@ -313,7 +331,7 @@ local function step_controller(dt_tick: number, inst_fps: number)
 end
 
 
--- Live on-screen HUD (always visible until hidden; HUD_KEY toggles it).
+-- Live on-screen HUD (always visible until hidden; hud_key toggles it).
 local C = UI.look.colors
 local HUD_REFRESH_S = 0.25
 local hud_visible = true
@@ -411,13 +429,49 @@ local function select_profile(index: number)
 	debug_log(string.format("PROFILE %s target=%d level=%.1f", PROFILES[index].id, CFG.target_fps, level))
 end
 
+-- Each row leaves out the other row's key, so both can never share one.
+local function keys_without(other: string): { string }
+	local list: { string } = {}
+	for _, k in ipairs(FREE_KEYS) do
+		if k ~= other then
+			table.insert(list, k)
+		end
+	end
+	return list
+end
+
+local function hud_label(): string
+	return "Show on-screen HUD (" .. hud_key .. ")"
+end
+
+local hud_row = UI.toggle(hud_label(), hud_visible, function(on: boolean)
+	set_hud_visible(on)
+end)
+local menu_key_row: any, hud_key_row: any
+local function sync_key_rows()
+	hud_row.label = hud_label()
+	menu_key_row.options = keys_without(hud_key)
+	menu_key_row.index = table.find(menu_key_row.options, menu_key) or 1
+	hud_key_row.options = keys_without(menu_key)
+	hud_key_row.index = table.find(hud_key_row.options, hud_key) or 1
+end
+menu_key_row = UI.choice("Menu hotkey", {}, 1, function(key: string)
+	menu_key = key
+	store_set("dynamic_fps_vi_menu_key", key)
+	sync_key_rows()
+end)
+hud_key_row = UI.choice("HUD hotkey", {}, 1, function(key: string)
+	hud_key = key
+	store_set("dynamic_fps_vi_hud_key", key)
+	sync_key_rows()
+end)
+sync_key_rows()
+
 local menu = UI.menu("DynamicFPS-VI", {
 	UI.choice("Profile", { PROFILES[1].label, PROFILES[2].label }, profile_index, function(_label: string, index: number)
 		select_profile(index)
 	end),
-	UI.toggle("Show on-screen HUD (" .. HUD_KEY .. ")", hud_visible, function(on: boolean)
-		set_hud_visible(on)
-	end),
+	hud_row,
 	UI.toggle("Enable DynamicFPS-VI", CFG.enabled, function(on: boolean)
 		CFG.enabled = on
 		if on then
@@ -428,6 +482,8 @@ local menu = UI.menu("DynamicFPS-VI", {
 		end
 	end),
 	target_row,
+	menu_key_row,
+	hud_key_row,
 	UI.action("Status", function()
 		UI.notify(string.format(
 			"FPS %.1f | Lvl %.0f%% | far %.0f | LOD %.2f | Pop %.0f%% (%d tc)",
@@ -439,17 +495,17 @@ local menu = UI.menu("DynamicFPS-VI", {
 			tc_applied_ok
 		))
 	end),
-}, { footer = "v0.6.2 (timecycle + density + HUD)" })
+}, { footer = "v0.6.3 (timecycle + density + HUD)" })
 
 UI.register("DynamicFPS-VI", menu, {
-	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.6.2).",
+	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.6.3).",
 })
 
 vise.on_tick(function(dt: number)
 	if dt > 0 and dt < 1 then
 		hud_inst_fps = if hud_inst_fps <= 0 then 1.0 / dt else hud_inst_fps * 0.9 + (1.0 / dt) * 0.1
 	end
-	if vise.input and vise.input.just_pressed and vise.input.just_pressed(HUD_KEY) then
+	if vise.input and vise.input.just_pressed and vise.input.just_pressed(hud_key) then
 		set_hud_visible(not hud_visible)
 	end
 	hud_accum_s += dt
@@ -462,7 +518,7 @@ vise.on_tick(function(dt: number)
 		apply_timecycle_level()
 		initial_tc_applied = true
 		if vise and type(vise.log) == "function" then
-			pcall(vise.log, string.format("[DynamicFPS-VI] first tick: %d/%d timecycle overrides active (v0.6.2, profile %s)", tc_applied_ok, #TC_VARS, PROFILES[profile_index].id))
+			pcall(vise.log, string.format("[DynamicFPS-VI] first tick: %d/%d timecycle overrides active (v0.6.3, profile %s)", tc_applied_ok, #TC_VARS, PROFILES[profile_index].id))
 		end
 	end
 	if not CFG.enabled or dt <= 0 or dt >= 1 then

@@ -12,7 +12,7 @@ Automatic quality control for **GTA VI** on PC, running on **VISE** (VI Script E
 
 ## English
 
-### Status: v0.6.2 (beta)
+### Status: v0.6.3 (beta)
 
 <p align="center">
   <img src="assets/cut-order-en.svg" alt="Cut order: far clip first, LOD second, crowd and traffic last" width="100%"/>
@@ -22,7 +22,7 @@ Automatic quality control for **GTA VI** on PC, running on **VISE** (VI Script E
 - **Reacts to real drops, not to stutters:** it cuts after the FPS stays low for about 2 seconds (1 second for big drops) and raises quality slowly.
 - **Two profiles:** `Standard` and `Low-end PC` (experimental).
 - **On-screen panel:** live FPS, draw distance, LOD, crowd and quality level. `F1` shows or hides it.
-- **In-game menu:** press `F3` and open DynamicFPS-VI to change the profile, the target FPS (25 to 60) or turn the mod off.
+- **In-game menu:** press `F3` and open DynamicFPS-VI to change the profile, the target FPS (25 to 60) or the hotkeys, or to turn the mod off.
 - **No game files changed:** it is a single script. Turning it off in the menu clears its overrides.
 
 ### Profiles
@@ -34,7 +34,7 @@ Automatic quality control for **GTA VI** on PC, running on **VISE** (VI Script E
 | Detail (`lod_mult`) | 0.30 to 1.00 | 0.05 to 1.00 |
 | Crowd and traffic | 50% to 100% | 10% to 100% |
 
-The profile, the target FPS and the panel choice are saved.
+The profile, the target FPS, the panel choice and the hotkeys are saved.
 
 **Tip:** if you use an FPS cap, set the target at or slightly below it. With a 30 FPS cap, use 29.
 
@@ -87,7 +87,7 @@ Released under the [MIT License](LICENSE). Not affiliated with Rockstar Games or
 
 ## Versão em Português
 
-### Status: v0.6.2 (beta)
+### Status: v0.6.3 (beta)
 
 <p align="center">
   <img src="assets/cut-order-pt.svg" alt="Ordem dos cortes: far clip primeiro, LOD depois, população por último" width="100%"/>
@@ -99,7 +99,7 @@ Controle automático de qualidade para o **GTA VI** no PC, usando o **VISE**. Qu
 - **Reage a quedas de verdade, não a travadinhas:** corta quando o FPS fica baixo por cerca de 2 segundos (1 segundo em quedas grandes) e sobe a qualidade devagar.
 - **Dois perfis:** `Standard` e `Low-end PC` (experimental).
 - **Painel na tela:** FPS, distância de visão, LOD, população e nível de qualidade ao vivo. `F1` mostra ou esconde.
-- **Menu no jogo:** aperte `F3` e abra DynamicFPS-VI para trocar o perfil, mudar o FPS alvo (25 a 60) ou desligar o mod.
+- **Menu no jogo:** aperte `F3` e abra DynamicFPS-VI para trocar o perfil, mudar o FPS alvo (25 a 60), trocar as teclas de atalho ou desligar o mod.
 - **Nenhum arquivo do jogo é alterado:** é um script só. Ao desligar no menu, os ajustes dele são removidos.
 
 ### Perfis
@@ -111,7 +111,7 @@ Controle automático de qualidade para o **GTA VI** no PC, usando o **VISE**. Qu
 | Detalhe (`lod_mult`) | 0,30 a 1,00 | 0,05 a 1,00 |
 | Pessoas e trânsito | 50% a 100% | 10% a 100% |
 
-O perfil, o FPS alvo e a escolha do painel ficam salvos.
+O perfil, o FPS alvo, a escolha do painel e as teclas ficam salvos.
 
 **Dica:** se você usa limite de FPS, deixe o alvo igual ou um pouco abaixo dele. Com limite de 30, use 29.
 
