@@ -1,5 +1,5 @@
 --!strict
--- DynamicFPS-VI v0.6.1 (`scripts/dynamic_fps_vi.luau`)
+-- DynamicFPS-VI v0.6.2 (`scripts/dynamic_fps_vi.luau`)
 -- Full in-game dynamic FPS stabilizer for VISE (Luau).
 -- Controls crowd/traffic density (50%..100%), far_clip (500..5000),
 -- lod_mult (0.30..1.00), grass, and indirect lighting using the calibrated
@@ -9,7 +9,10 @@
 -- The "Low-end PC" profile uses its own limits (see PROFILES) and the same order.
 
 local UI = require("ui_kit")
--- No controller shortcut for the Mods menu: LB + RB is easy to press while playing. F7 still opens it.
+-- Hotkeys. F7 and F9 are used by VODKA (first-person camera and performance overlay).
+local HUD_KEY = "F1"
+UI.mods_key = "F3"
+-- No controller shortcut for the Mods menu: LB + RB is easy to press while playing.
 UI.mods_pad = {}
 
 local CFG = {
@@ -310,7 +313,7 @@ local function step_controller(dt_tick: number, inst_fps: number)
 end
 
 
--- Live on-screen HUD (always visible until hidden; F9 toggles it).
+-- Live on-screen HUD (always visible until hidden; HUD_KEY toggles it).
 local C = UI.look.colors
 local HUD_REFRESH_S = 0.25
 local hud_visible = true
@@ -412,7 +415,7 @@ local menu = UI.menu("DynamicFPS-VI", {
 	UI.choice("Profile", { PROFILES[1].label, PROFILES[2].label }, profile_index, function(_label: string, index: number)
 		select_profile(index)
 	end),
-	UI.toggle("Show on-screen HUD (F9)", hud_visible, function(on: boolean)
+	UI.toggle("Show on-screen HUD (" .. HUD_KEY .. ")", hud_visible, function(on: boolean)
 		set_hud_visible(on)
 	end),
 	UI.toggle("Enable DynamicFPS-VI", CFG.enabled, function(on: boolean)
@@ -436,17 +439,17 @@ local menu = UI.menu("DynamicFPS-VI", {
 			tc_applied_ok
 		))
 	end),
-}, { footer = "v0.6.1 (timecycle + density + HUD)" })
+}, { footer = "v0.6.2 (timecycle + density + HUD)" })
 
 UI.register("DynamicFPS-VI", menu, {
-	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.6.1).",
+	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.6.2).",
 })
 
 vise.on_tick(function(dt: number)
 	if dt > 0 and dt < 1 then
 		hud_inst_fps = if hud_inst_fps <= 0 then 1.0 / dt else hud_inst_fps * 0.9 + (1.0 / dt) * 0.1
 	end
-	if vise.input and vise.input.just_pressed and vise.input.just_pressed("F9") then
+	if vise.input and vise.input.just_pressed and vise.input.just_pressed(HUD_KEY) then
 		set_hud_visible(not hud_visible)
 	end
 	hud_accum_s += dt
@@ -459,7 +462,7 @@ vise.on_tick(function(dt: number)
 		apply_timecycle_level()
 		initial_tc_applied = true
 		if vise and type(vise.log) == "function" then
-			pcall(vise.log, string.format("[DynamicFPS-VI] first tick: %d/%d timecycle overrides active (v0.6.1, profile %s)", tc_applied_ok, #TC_VARS, PROFILES[profile_index].id))
+			pcall(vise.log, string.format("[DynamicFPS-VI] first tick: %d/%d timecycle overrides active (v0.6.2, profile %s)", tc_applied_ok, #TC_VARS, PROFILES[profile_index].id))
 		end
 	end
 	if not CFG.enabled or dt <= 0 or dt >= 1 then

@@ -12,7 +12,7 @@ Automatic quality control for **GTA VI** on PC, running on **VISE** (VI Script E
 
 ## English
 
-### Status: v0.6.1 (beta)
+### Status: v0.6.2 (beta)
 
 <p align="center">
   <img src="assets/cut-order-en.svg" alt="Cut order: far clip first, LOD second, crowd and traffic last" width="100%"/>
@@ -21,8 +21,8 @@ Automatic quality control for **GTA VI** on PC, running on **VISE** (VI Script E
 - **Clear cut order:** draw distance (`far_clip`) drops first, detail (LOD) second. Crowd and traffic are only touched when both are already at their minimum.
 - **Reacts to real drops, not to stutters:** it cuts after the FPS stays low for about 2 seconds (1 second for big drops) and raises quality slowly.
 - **Two profiles:** `Standard` and `Low-end PC` (experimental).
-- **On-screen panel:** live FPS, draw distance, LOD, crowd and quality level. `F9` shows or hides it.
-- **In-game menu:** press `F7` and open DynamicFPS-VI to change the profile, the target FPS (25 to 60) or turn the mod off.
+- **On-screen panel:** live FPS, draw distance, LOD, crowd and quality level. `F1` shows or hides it.
+- **In-game menu:** press `F3` and open DynamicFPS-VI to change the profile, the target FPS (25 to 60) or turn the mod off.
 - **No game files changed:** it is a single script. Turning it off in the menu clears its overrides.
 
 ### Profiles
@@ -87,7 +87,7 @@ Released under the [MIT License](LICENSE). Not affiliated with Rockstar Games or
 
 ## Versão em Português
 
-### Status: v0.6.1 (beta)
+### Status: v0.6.2 (beta)
 
 <p align="center">
   <img src="assets/cut-order-pt.svg" alt="Ordem dos cortes: far clip primeiro, LOD depois, população por último" width="100%"/>
@@ -98,8 +98,8 @@ Controle automático de qualidade para o **GTA VI** no PC, usando o **VISE**. Qu
 - **Ordem clara dos cortes:** a distância de visão (`far_clip`) cai primeiro e o detalhe (LOD) depois. Pessoas e trânsito só são reduzidos quando os dois já estão no mínimo.
 - **Reage a quedas de verdade, não a travadinhas:** corta quando o FPS fica baixo por cerca de 2 segundos (1 segundo em quedas grandes) e sobe a qualidade devagar.
 - **Dois perfis:** `Standard` e `Low-end PC` (experimental).
-- **Painel na tela:** FPS, distância de visão, LOD, população e nível de qualidade ao vivo. `F9` mostra ou esconde.
-- **Menu no jogo:** aperte `F7` e abra DynamicFPS-VI para trocar o perfil, mudar o FPS alvo (25 a 60) ou desligar o mod.
+- **Painel na tela:** FPS, distância de visão, LOD, população e nível de qualidade ao vivo. `F1` mostra ou esconde.
+- **Menu no jogo:** aperte `F3` e abra DynamicFPS-VI para trocar o perfil, mudar o FPS alvo (25 a 60) ou desligar o mod.
 - **Nenhum arquivo do jogo é alterado:** é um script só. Ao desligar no menu, os ajustes dele são removidos.
 
 ### Perfis
