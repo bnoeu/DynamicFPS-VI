@@ -12,7 +12,7 @@ Automatic quality control for **GTA VI** on PC, running on **VISE** (VI Script E
 
 ## English
 
-### Status: v0.6.3 (beta)
+### Status: v0.6.4 (beta)
 
 <p align="center">
   <img src="assets/cut-order-en.svg" alt="Cut order: far clip first, LOD second, crowd and traffic last" width="100%"/>
@@ -32,7 +32,7 @@ Automatic quality control for **GTA VI** on PC, running on **VISE** (VI Script E
 | Default target FPS | 31 | 27 |
 | Draw distance (`far_clip`) | 500 to 5000 | 50 to 250 |
 | Detail (`lod_mult`) | 0.30 to 1.00 | 0.05 to 1.00 |
-| Crowd and traffic | 50% to 100% | 10% to 100% |
+| Crowd and traffic setting | 50% to 100% | 10% to 100% |
 
 The profile, the target FPS, the panel choice and the hotkeys are saved.
 
@@ -50,13 +50,25 @@ Downtown Vice City, same 60-second route, average of 3 runs each, 32 FPS cap. Me
 
 With a 60 FPS cap, on the same kind of route, the lowest quality of the Low-end PC profile averaged 42.9 FPS, against 36.7 for the lowest quality of Standard.
 
+Both measurements above were made before the crowd and traffic cut worked, so they only show the effect of draw distance and detail.
+
+**Crowd and traffic cut (v0.6.4).** Same route, 60 FPS cap, draw distance and detail fixed at the Standard minimum:
+
+| Crowd and traffic setting | People loaded | Cars loaded | Average FPS |
+|---|---|---|---|
+| 100%, no cut (2 runs) | 404 | 204 | 36.3 |
+| 50%, Standard minimum (1 run) | 379 | 114 | 37.1 |
+| 10%, Low-end PC minimum (2 runs) | 170 | 86 | 39.0 |
+
+The setting is not the share of people and cars that stay. At 50%, cars dropped by about 44% and people almost did not change. At 10%, both dropped by about 58%.
+
 Tested on **one PC only**: Ryzen 5 5600, RTX 5060, 32 GB RAM. Your results can be different. Benchmark tool: [VIrage](https://github.com/VIrage-bench/VIrage).
 
 ### Known limits
 
 - Very heavy scenes can stay below the target even at minimum quality.
 - It reacts after a drop starts, so it cannot prevent the drop itself.
-- Low-end PC had only a few minutes of normal play. Its quality cuts were tested in simulation only. With draw distance at 50, things can pop in close to you when driving fast.
+- Low-end PC had only a few minutes of normal play. Its automatic cuts were tested in simulation only. The 10% crowd setting was tested in game, but with the draw distance and detail of Standard. With draw distance at 50, things can pop in close to you when driving fast.
 - While the mod is on, it also turns off bloom, lens flares, chromatic aberration and screen-space reflections on opaque surfaces.
 - Another mod that changes draw distance, LOD or crowd density can conflict with it.
 
@@ -87,7 +99,7 @@ Released under the [MIT License](LICENSE). Not affiliated with Rockstar Games or
 
 ## Versão em Português
 
-### Status: v0.6.3 (beta)
+### Status: v0.6.4 (beta)
 
 <p align="center">
   <img src="assets/cut-order-pt.svg" alt="Ordem dos cortes: far clip primeiro, LOD depois, população por último" width="100%"/>
@@ -109,7 +121,7 @@ Controle automático de qualidade para o **GTA VI** no PC, usando o **VISE**. Qu
 | FPS alvo padrão | 31 | 27 |
 | Distância de visão (`far_clip`) | 500 a 5000 | 50 a 250 |
 | Detalhe (`lod_mult`) | 0,30 a 1,00 | 0,05 a 1,00 |
-| Pessoas e trânsito | 50% a 100% | 10% a 100% |
+| Ajuste de pessoas e trânsito | 50% a 100% | 10% a 100% |
 
 O perfil, o FPS alvo, a escolha do painel e as teclas ficam salvos.
 
@@ -127,13 +139,25 @@ Centro de Vice City, mesmo trajeto de 60 segundos, média de 3 rodadas de cada, 
 
 Com limite de 60 FPS, no mesmo tipo de trajeto, a qualidade mínima do Low-end PC teve média de 42,9 FPS, contra 36,7 da mínima do Standard.
 
+As duas medições acima são de antes de o corte de pessoas e trânsito funcionar, então mostram só o efeito da distância de visão e do detalhe.
+
+**Corte de pessoas e trânsito (v0.6.4).** Mesmo trajeto, limite de 60 FPS, distância de visão e detalhe fixos no mínimo do Standard:
+
+| Ajuste de pessoas e trânsito | Pessoas carregadas | Carros carregados | FPS médio |
+|---|---|---|---|
+| 100%, sem corte (2 rodadas) | 404 | 204 | 36,3 |
+| 50%, mínimo do Standard (1 rodada) | 379 | 114 | 37,1 |
+| 10%, mínimo do Low-end PC (2 rodadas) | 170 | 86 | 39,0 |
+
+O ajuste não é a parte de pessoas e carros que sobra. Em 50%, os carros caíram cerca de 44% e as pessoas quase não mudaram. Em 10%, os dois caíram cerca de 58%.
+
 Testado em **um único PC**: Ryzen 5 5600, RTX 5060, 32 GB de RAM. Seu resultado pode ser diferente. Ferramenta de medição: [VIrage](https://github.com/VIrage-bench/VIrage).
 
 ### Limites conhecidos
 
 - Cenas muito pesadas podem ficar abaixo do alvo mesmo na qualidade mínima.
 - Ele reage depois que a queda começa, então não impede a queda em si.
-- O Low-end PC teve só alguns minutos de jogo normal. Os cortes dele só foram testados em simulação. Com a distância de visão em 50, objetos podem aparecer em cima da hora ao dirigir rápido.
+- O Low-end PC teve só alguns minutos de jogo normal. Os cortes automáticos dele só foram testados em simulação. O ajuste de 10% de pessoas e trânsito foi testado no jogo, mas com a distância de visão e o detalhe do Standard. Com a distância de visão em 50, objetos podem aparecer em cima da hora ao dirigir rápido.
 - Com o mod ligado, também ficam desligados: bloom, reflexos de lente, aberração cromática e reflexos de tela em superfícies opacas.
 - Outro mod que mude distância de visão, LOD ou população pode entrar em conflito.
 

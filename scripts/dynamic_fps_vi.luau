@@ -1,5 +1,5 @@
 --!strict
--- DynamicFPS-VI v0.6.3 (`scripts/dynamic_fps_vi.luau`)
+-- DynamicFPS-VI v0.6.4 (`scripts/dynamic_fps_vi.luau`)
 -- Full in-game dynamic FPS stabilizer for VISE (Luau).
 -- Controls crowd/traffic density (50%..100%), far_clip (500..5000),
 -- lod_mult (0.30..1.00), grass, and indirect lighting using the calibrated
@@ -213,11 +213,11 @@ local function apply_density_this_frame(mult: number)
 	if not (vise and vise.native and vise.native.call) then
 		return
 	end
-	pcall(vise.native.call, "PED::SET_PED_DENSITY_MULTIPLIER_THIS_FRAME", "f->", mult)
-	pcall(vise.native.call, "PED::SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME", "f->", mult)
-	pcall(vise.native.call, "VEHICLE::SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", "f->", mult)
-	pcall(vise.native.call, "VEHICLE::SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", "f->", mult)
-	pcall(vise.native.call, "VEHICLE::SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", "f->", mult)
+	pcall(vise.native.call, "PED::SET_PED_DENSITY_MULTIPLIER_THIS_FRAME", "f32->", mult)
+	pcall(vise.native.call, "PED::SET_SCENARIO_PED_DENSITY_MULTIPLIER_THIS_FRAME", "f32->", mult)
+	pcall(vise.native.call, "VEHICLE::SET_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", "f32->", mult)
+	pcall(vise.native.call, "VEHICLE::SET_RANDOM_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", "f32->", mult)
+	pcall(vise.native.call, "VEHICLE::SET_PARKED_VEHICLE_DENSITY_MULTIPLIER_THIS_FRAME", "f32->", mult)
 end
 
 local function apply_timecycle_level()
@@ -495,10 +495,10 @@ local menu = UI.menu("DynamicFPS-VI", {
 			tc_applied_ok
 		))
 	end),
-}, { footer = "v0.6.3 (timecycle + density + HUD)" })
+}, { footer = "v0.6.4 (timecycle + density + HUD)" })
 
 UI.register("DynamicFPS-VI", menu, {
-	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.6.3).",
+	desc = "Dynamic far_clip, LOD, and crowd/traffic stabilizer targeting stable FPS (v0.6.4).",
 })
 
 vise.on_tick(function(dt: number)
@@ -518,7 +518,7 @@ vise.on_tick(function(dt: number)
 		apply_timecycle_level()
 		initial_tc_applied = true
 		if vise and type(vise.log) == "function" then
-			pcall(vise.log, string.format("[DynamicFPS-VI] first tick: %d/%d timecycle overrides active (v0.6.3, profile %s)", tc_applied_ok, #TC_VARS, PROFILES[profile_index].id))
+			pcall(vise.log, string.format("[DynamicFPS-VI] first tick: %d/%d timecycle overrides active (v0.6.4, profile %s)", tc_applied_ok, #TC_VARS, PROFILES[profile_index].id))
 		end
 	end
 	if not CFG.enabled or dt <= 0 or dt >= 1 then
